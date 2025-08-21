@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparador de Estrutura JSON</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for better aesthetics */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: #2d3748; /* bg-gray-800 */
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #4a5568; /* bg-gray-600 */
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background-color: #718096; /* bg-gray-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-6xl mx-auto bg-gray-800 rounded-xl shadow-2xl p-6 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-white">Comparador de Estrutura JSON</h1>
+            <p class="text-gray-400 mt-2">Cole seus JSONs para encontrar chaves faltantes e tipos de dados diferentes.</p>
+        </header>
+
+        <!-- JSON Input Areas -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+                <label for="json1" class="block text-lg font-semibold mb-2 text-blue-400">JSON 1</label>
+                <textarea id="json1" class="w-full h-64 p-4 bg-gray-900 border-2 border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200 resize-y" placeholder='{ "chave": "valor" }'></textarea>
+            </div>
+            <div>
+                <label for="json2" class="block text-lg font-semibold mb-2 text-green-400">JSON 2</label>
+                <textarea id="json2" class="w-full h-64 p-4 bg-gray-900 border-2 border-gray-700 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition duration-200 resize-y" placeholder='{ "chave": 123 }'></textarea>
+            </div>
+        </div>
+
+        <!-- Action Button -->
+        <div class="text-center mb-8">
+            <button id="compareBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-transform transform hover:scale-105 duration-300 shadow-lg">
+                Comparar Estruturas
+            </button>
+        </div>
+
+        <!-- Results Area -->
+        <div id="results" class="bg-gray-900 p-6 rounded-lg border border-gray-700 min-h-[100px]">
+             <p class="text-gray-500 text-center">Os resultados da comparação aparecerão aqui.</p>
+        </div>
+    </div>
+
+    <script>
+        const compareBtn = document.getElementById('compareBtn');
+        const jsonInput1 = document.getElementById('json1');
+        const jsonInput2 = document.getElementById('json2');
+        const resultsDiv = document.getElementById('results');
+
+        /**
+         * Retorna o tipo de dado de forma mais precisa que o 'typeof' nativo.
+         * Distingue entre 'object', 'array' e 'null'.
+         * @param {*} value - O valor a ser verificado.
+         * @returns {string} - O tipo do valor ('string', 'number', 'object', 'array', 'null', etc.).
+         */
+        const getPreciseType = (value) => {
+            if (value === null) return 'null';
+            if (Array.isArray(value)) return 'array';
+            return typeof value;
+        };
+
+        /**
+         * Renderiza os resultados da comparação na interface.
+         * @param {Array} missingKeys - Array de objetos com chaves faltantes.
+         * @param {Array} typeMismatches - Array de objetos com tipos divergentes.
+         */
+        const renderResults = (missingKeys, typeMismatches) => {
+            resultsDiv.innerHTML = ''; // Limpa resultados anteriores
+            let html = '';
+
+            if (missingKeys.length === 0 && typeMismatches.length === 0) {
+                html = `<div class="text-center p-4 bg-green-900/50 border border-green-500 rounded-lg">
+                            <h3 class="text-xl font-semibold text-green-300">Estruturas Idênticas!</h3>
+                            <p class="text-gray-400 mt-1">Nenhuma chave faltante ou tipo de dado diferente foi encontrado.</p>
+                        </div>`;
+                resultsDiv.innerHTML = html;
+                return;
+            }
+
+            // Seção de Tipos Diferentes
+            if (typeMismatches.length > 0) {
+                html += `<h3 class="text-2xl font-semibold text-yellow-400 mb-4">⚠️ Tipos Diferentes</h3>`;
+                html += '<ul class="space-y-3">';
+                typeMismatches.forEach(mismatch => {
+                    html += `<li class="p-3 bg-yellow-900/50 border border-yellow-700 rounded-md">
+                                <p class="font-mono text-sm text-gray-300 break-all"><strong>Caminho:</strong> ${mismatch.path}</p>
+                                <div class="flex justify-between items-center mt-2 text-sm">
+                                    <span class="text-blue-400">JSON 1: <code class="font-semibold bg-blue-900/50 px-2 py-1 rounded">${mismatch.type1}</code></span>
+                                    <span class="text-green-400">JSON 2: <code class="font-semibold bg-green-900/50 px-2 py-1 rounded">${mismatch.type2}</code></span>
+                                </div>
+                             </li>`;
+                });
+                html += '</ul>';
+            }
+
+            // Seção de Chaves Faltantes
+            if (missingKeys.length > 0) {
+                html += `<h3 class="text-2xl font-semibold text-red-400 mt-6 mb-4">🚫 Chaves Faltantes</h3>`;
+                html += '<ul class="space-y-3">';
+                missingKeys.forEach(missing => {
+                    html += `<li class="p-3 bg-red-900/50 border border-red-700 rounded-md">
+                                <p class="font-mono text-sm text-gray-300 break-all"><strong>Caminho:</strong> ${missing.path}</p>
+                                <p class="mt-1 text-sm ${missing.source === 1 ? 'text-blue-400' : 'text-green-400'}">
+                                    Faltando no <strong>JSON ${missing.source === 1 ? '2' : '1'}</strong>
+                                </p>
+                             </li>`;
+                });
+                html += '</ul>';
+            }
+
+            resultsDiv.innerHTML = html;
+        };
+
+        /**
+         * Função recursiva que compara dois objetos JSON.
+         * @param {object} obj1 - O primeiro objeto JSON.
+         * @param {object} obj2 - O segundo objeto JSON.
+         * @param {string} currentPath - O caminho atual na estrutura do objeto (para logs).
+         * @param {Array} missingKeys - Array para acumular chaves faltantes.
+         * @param {Array} typeMismatches - Array para acumular tipos divergentes.
+         */
+        const compareJsonObjects = (obj1, obj2, currentPath, missingKeys, typeMismatches) => {
+            const keys1 = Object.keys(obj1);
+            const keys2 = Object.keys(obj2);
+            const allKeys = new Set([...keys1, ...keys2]);
+
+            allKeys.forEach(key => {
+                const newPath = currentPath ? `${currentPath}.${key}` : key;
+                const value1 = obj1[key];
+                const value2 = obj2[key];
+                const inObj1 = key in obj1;
+                const inObj2 = key in obj2;
+
+                if (inObj1 && !inObj2) {
+                    missingKeys.push({ path: newPath, source: 1 });
+                } else if (!inObj1 && inObj2) {
+                    missingKeys.push({ path: newPath, source: 2 });
+                } else {
+                    const type1 = getPreciseType(value1);
+                    const type2 = getPreciseType(value2);
+
+                    if (type1 !== type2) {
+                        typeMismatches.push({ path: newPath, type1, type2 });
+                    } else if (type1 === 'object') {
+                        // Se ambos são objetos (não nulos e não arrays), continua a comparação recursivamente
+                        compareJsonObjects(value1, value2, newPath, missingKeys, typeMismatches);
+                    }
+                }
+            });
+        };
+
+        // Adiciona o evento de clique ao botão
+        compareBtn.addEventListener('click', () => {
+            let json1, json2;
+            resultsDiv.innerHTML = `<p class="text-gray-500 text-center">Analisando...</p>`;
+
+            // Validação e parse do JSON 1
+            try {
+                json1 = JSON.parse(jsonInput1.value);
+            } catch (e) {
+                resultsDiv.innerHTML = `<div class="text-center p-4 bg-red-900/50 border border-red-500 rounded-lg">
+                                            <h3 class="text-xl font-semibold text-red-300">Erro no JSON 1</h3>
+                                            <p class="text-gray-400 mt-1">O conteúdo não é um JSON válido. Verifique a sintaxe.</p>
+                                            <pre class="text-left text-xs bg-gray-900 p-2 mt-2 rounded">${e.message}</pre>
+                                        </div>`;
+                return;
+            }
+
+            // Validação e parse do JSON 2
+            try {
+                json2 = JSON.parse(jsonInput2.value);
+            } catch (e) {
+                resultsDiv.innerHTML = `<div class="text-center p-4 bg-red-900/50 border border-red-500 rounded-lg">
+                                            <h3 class="text-xl font-semibold text-red-300">Erro no JSON 2</h3>
+                                            <p class="text-gray-400 mt-1">O conteúdo não é um JSON válido. Verifique a sintaxe.</p>
+                                            <pre class="text-left text-xs bg-gray-900 p-2 mt-2 rounded">${e.message}</pre>
+                                        </div>`;
+                return;
+            }
+
+            const missingKeys = [];
+            const typeMismatches = [];
+            compareJsonObjects(json1, json2, '', missingKeys, typeMismatches);
+            renderResults(missingKeys, typeMismatches);
+        });
+    </script>
+</body>
+</html>
